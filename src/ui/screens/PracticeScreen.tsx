@@ -37,6 +37,23 @@ export interface PracticeProps {
     style: AccompanimentStyle
     onChange(style: AccompanimentStyle): void
   }
+  /** Generated exercises: the practice settings chosen for the previous exercise. */
+  settings?: PracticeSettings
+  /** Each time a practice setting changes, so the next exercise starts with the same ones. */
+  onSettings?(settings: PracticeSettings): void
+}
+
+/** The practice settings kept from one generated exercise to the next. */
+export interface PracticeSettings {
+  mode: Mode
+  tempo: number
+  zoom: number
+  staff: number | null
+  loop: boolean
+  ignoreOctave: boolean
+  showKeyboard: boolean
+  showSettings: boolean
+  metronomeOn: boolean
 }
 
 type Mode = 'listen' | 'wait' | 'tempo'
@@ -91,24 +108,31 @@ function clicksFor(timeline: Timeline, steps: ScoreStep[], startAt: number, temp
   return clicks
 }
 
-export function PracticeScreen({ piece, onBack, backLabel = 'Biblioteca', onAnother, onSummary, accompaniment }: PracticeProps) {
+export function PracticeScreen({ piece, onBack, backLabel = 'Biblioteca', onAnother, onSummary, accompaniment, settings, onSettings }: PracticeProps) {
   const scoreRef = useRef<ScoreViewHandle>(null)
   const [timeline, setTimeline] = useState<Timeline | null>(null)
   const [step, setStep] = useState(0)
-  const [mode, setMode] = useState<Mode>('wait')
+  const [mode, setMode] = useState<Mode>(settings?.mode ?? 'wait')
   const [playing, setPlaying] = useState(false)
   const [audioLoading, setAudioLoading] = useState(false)
-  const [tempo, setTempo] = useState(100)
-  const [zoom, setZoom] = useState(1)
+  const [tempo, setTempo] = useState(settings?.tempo ?? 100)
+  const [zoom, setZoom] = useState(settings?.zoom ?? 1)
+  const zoomRef = useRef(zoom)
+  useEffect(() => { zoomRef.current = zoom }, [zoom])
   // null = all staves (both hands).
-  const [staff, setStaff] = useState<number | null>(null)
+  const [staff, setStaff] = useState<number | null>(settings?.staff ?? null)
   const [fromMeasure, setFromMeasure] = useState(1)
   const [toMeasure, setToMeasure] = useState(1)
-  const [loop, setLoop] = useState(false)
-  const [ignoreOctave, setIgnoreOctave] = useState(false)
-  const [showKeyboard, setShowKeyboard] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
-  const [metronomeOn, setMetronomeOn] = useState(false)
+  const [loop, setLoop] = useState(settings?.loop ?? false)
+  const [ignoreOctave, setIgnoreOctave] = useState(settings?.ignoreOctave ?? false)
+  const [showKeyboard, setShowKeyboard] = useState(settings?.showKeyboard ?? false)
+  const [showSettings, setShowSettings] = useState(settings?.showSettings ?? false)
+  const [metronomeOn, setMetronomeOn] = useState(settings?.metronomeOn ?? false)
+  const onSettingsRef = useRef(onSettings)
+  useEffect(() => { onSettingsRef.current = onSettings }, [onSettings])
+  useEffect(() => {
+    onSettingsRef.current?.({ mode, tempo, zoom, staff, loop, ignoreOctave, showKeyboard, showSettings, metronomeOn })
+  }, [mode, tempo, zoom, staff, loop, ignoreOctave, showKeyboard, showSettings, metronomeOn])
   const [session, setSession] = useState<WaitSession | null>(null)
   const [tempoRun, setTempoRun] = useState<TempoRun | null>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
@@ -168,6 +192,9 @@ export function PracticeScreen({ piece, onBack, backLabel = 'Biblioteca', onAnot
     setStep(0)
     setFromMeasure(1)
     setToMeasure(measureCount(t))
+    // A part kept from the previous exercise that this one does not have: play everything.
+    setStaff(s => (s !== null && s >= t.staffCount ? null : s))
+    if (zoomRef.current !== 1) scoreRef.current?.setZoom(zoomRef.current)
   }
 
   // Wait mode ---------------------------------------------------------------

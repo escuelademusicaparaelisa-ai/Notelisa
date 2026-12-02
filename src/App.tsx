@@ -15,6 +15,7 @@ import { PhotoScreen } from './ui/screens/PhotoScreen'
 import { StudentScreen } from './ui/screens/StudentScreen'
 import { TeacherScreen } from './ui/screens/TeacherScreen'
 import { ReviewScreen } from './ui/screens/ReviewScreen'
+import type { PracticeSettings } from './ui/screens/PracticeScreen'
 
 type View =
   | { name: 'library' }
@@ -39,6 +40,8 @@ function exercisePiece(exercise: Exercise, seed: number, chords: boolean): Piece
 export default function App() {
   const [view, setView] = useState<View>({ name: 'library' })
   const [exerciseOptions, setExerciseOptions] = useState(savedExerciseOptions)
+  // The practice settings (metronome, speed, mode…) carried from one exercise to the next.
+  const [practiceSettings, setPracticeSettings] = useState<PracticeSettings>()
   // Kept here so coming back from a piece shows the same notebook.
   const [notebookId, setNotebookId] = useState<string | null>(null)
   const account = useAccount()
@@ -86,6 +89,7 @@ export default function App() {
       return (
         <LoggedPractice key={practisedExercise!.id} log={!!student} kind="exercise" piece={practisedExercise!} backLabel="Ejercicios"
           onBack={() => setView({ name: 'exercises' })} onAnother={() => startExercise(exerciseOptions)}
+          settings={practiceSettings} onSettings={setPracticeSettings}
           accompaniment={view.exercise.harmony.slots.length ? { harmony: view.exercise.harmony, style: exerciseOptions.accompaniment ?? 'off', onChange: chooseAccompaniment } : undefined} />
       )
     default: {
