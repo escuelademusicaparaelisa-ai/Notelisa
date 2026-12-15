@@ -137,3 +137,33 @@ describe('NoteTracker timing of fast legato notes', () => {
     expect(ons.map(e => [e.midi, e.time])).toEqual([[60, 0], [62, 150]])
   })
 })
+
+describe('NoteTracker with a wider tuning margin (cornet)', () => {
+  // Sol4 played 70 cents flat: nearer to Fa♯4 than to Sol4.
+  const flatG = () => render([{ midi: 67 - 0.7, at: 0.1, length: 1 }], 1.3)
+  const trackExpecting = (signal: Float32Array, notes: number[], tolerance?: number) => {
+    const analyzer = new FrameAnalyzer(FRAME, SAMPLE_RATE)
+    const tracker = new NoteTracker({ threshold: 0.01 })
+    tracker.expect(notes, tolerance)
+    const events: NoteInputEvent[] = []
+    for (let start = 0; start + FRAME <= signal.length; start += HOP) {
+      const time = ((start + FRAME) / SAMPLE_RATE) * 1000
+      events.push(...tracker.process(analyzer.analyze(signal.subarray(start, start + FRAME), time)))
+    }
+    return ons(events).map(e => e.midi)
+  }
+
+  it('hears the nearest note by default', () => {
+    expect(trackExpecting(flatG(), [])).toEqual([66])
+    expect(trackExpecting(flatG(), [67])).toEqual([66])
+  })
+
+  it('takes an out-of-tune note as the expected one within the margin', () => {
+    expect(trackExpecting(flatG(), [67], 80)).toEqual([67])
+  })
+
+  it('still hears a different note outside the margin', () => {
+    const wrong = render([{ midi: 65, at: 0.1, length: 1 }], 1.3)
+    expect(trackExpecting(wrong, [67], 80)).toEqual([65])
+  })
+})

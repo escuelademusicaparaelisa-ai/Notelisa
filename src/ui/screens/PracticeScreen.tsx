@@ -252,6 +252,15 @@ export function PracticeScreen({ piece, onBack, backLabel = 'Biblioteca', onAnot
     }
   }, [session, step, expected, micOn, staff, timeline, ignoreOctave, handleWaitEvents])
 
+  // Instruments that do not play quite in tune (cornet): a note somewhat out of tune
+  // still counts as the one the score asks for.
+  useEffect(() => {
+    const tolerance = instrument.pitchToleranceCents
+    if (!tolerance || !micOn) return
+    microphoneInput.expectNotes(expected, tolerance)
+    return () => microphoneInput.expectNotes([])
+  }, [expected, micOn, instrument])
+
   // Tempo mode --------------------------------------------------------------
 
   const startTempo = async () => {
