@@ -100,6 +100,14 @@ export class MicrophoneInput implements InputSource {
     this.onChordHeard = onHeard
   }
 
+  /**
+   * The single notes the score asks for now, and how far out of tune (cents) they may
+   * be played and still count. An empty list goes back to the nearest note.
+   */
+  expectNotes(notes: readonly number[], toleranceCents?: number): void {
+    this.tracker.expect(notes, toleranceCents)
+  }
+
   onStatus(listener: Listener<MicStatus>): () => void {
     this.statusListeners.add(listener)
     listener(this.status)

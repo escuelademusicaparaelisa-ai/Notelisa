@@ -63,9 +63,23 @@ export class NoteTracker {
   private lastAttackTime = -Infinity
   /** The last attack already gave its time to a note: the next note cannot take it too. */
   private attackUsed = false
+  /** Notes the score asks for now, and how far out of tune they may be played (cents). */
+  private expected: readonly number[] = []
+  private toleranceCents = 50
 
   constructor(settings: Partial<TrackerSettings> = {}) {
     this.settings = { ...DEFAULT_TRACKER_SETTINGS, ...settings }
+  }
+
+  /**
+   * Tells the tracker which notes the score asks for now. A pitch within `toleranceCents`
+   * of one of them is taken as that note, even if it is nearer to the next semitone
+   * (instruments that do not play quite in tune). Above 50 cents this widens the margin;
+   * an empty list goes back to the nearest note.
+   */
+  expect(notes: readonly number[], toleranceCents = 50): void {
+    this.expected = notes
+    this.toleranceCents = toleranceCents
   }
 
   reset(): NoteInputEvent[] {
@@ -150,9 +164,20 @@ export class NoteTracker {
   private pitchOf(frame: AudioFrame): number | null {
     const s = this.settings
     if (frame.frequency <= 0 || frame.clarity < s.minClarity) return null
-    const midi = Math.round(frequencyToMidi(frame.frequency, s.a4Hz))
+    const exact = frequencyToMidi(frame.frequency, s.a4Hz)
+    const midi = this.expectedNear(exact) ?? Math.round(exact)
     if (midi < s.lowestMidi || midi > s.highestMidi) return null
     return midi
+  }
+
+  /** The expected note this pitch is close enough to, if any (the nearest one). */
+  private expectedNear(exact: number): number | null {
+    let best: number | null = null
+    for (const note of this.expected) {
+      const cents = Math.abs(exact - note) * 100
+      if (cents <= this.toleranceCents && (best === null || Math.abs(exact - note) < Math.abs(exact - best))) best = note
+    }
+    return best
   }
 
   private noteOff(midi: number, time: number): NoteInputEvent {

@@ -7,4 +7,6 @@ export const cornet: InstrumentDefinition = {
   range: { low: 67, high: 89 },
   staffLabels: ['Corneta'],
   polyphonic: false,
+  // A cornet bends its notes a lot with the lips: accept notes well out of tune.
+  pitchToleranceCents: 80,
 }

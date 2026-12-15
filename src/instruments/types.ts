@@ -11,4 +11,9 @@ export interface InstrumentDefinition {
   staffLabels: string[]
   /** Whether the instrument can play several notes at once. */
   polyphonic: boolean
+  /**
+   * With the microphone, how far (in cents) a note may be out of tune and still count
+   * as the note the score asks for. Leave out for the usual ±50 cents (nearest note).
+   */
+  pitchToleranceCents?: number
 }
