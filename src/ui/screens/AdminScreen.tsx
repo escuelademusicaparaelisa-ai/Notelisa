@@ -3,12 +3,15 @@ import {
   answerRequest, changesProblem, createAccount, EMPTY_REGISTRATION, fullName, MIN_PASSWORD, registrationProblem, ROLE_NAMES,
   updateProfile, type Profile, type ProfileChanges, type Registration, type Role,
 } from '../../account/account'
-import { isLinked, loadSchool, matchesPerson, members, setTeacherStudent, unlinkEveryone, withLink, type School } from '../../account/admin'
-import { ArrowLeft, Check, GraduationCap, Mail, Pencil, Phone, Search, UserPlus, Users, X } from '../icons'
+import {
+  accounts, deleteAccount, isLinked, loadSchool, matchesPerson, members, setTeacherStudent, unlinkEveryone, withLink, type School,
+} from '../../account/admin'
+import { ArrowLeft, Check, GraduationCap, Mail, Pause, Pencil, Phone, Play, Search, Trash2, UserPlus, Users, X } from '../icons'
 import { RegistrationFields } from './LoginScreen'
 import { PasswordInput } from '../components/PasswordInput'
 
 type Tab = 'requests' | 'students' | 'teachers'
+type Access = 'approved' | 'rejected' | 'paused'
 
 /** The administrator's panel: requests for access, students and teachers. */
 export function AdminScreen({ onBack, onPending }: { onBack(): void; onPending(count: number): void }) {
@@ -41,10 +44,15 @@ export function AdminScreen({ onBack, onPending }: { onBack(): void; onPending(c
     }
   }
 
-  const setStatus = (profile: Profile, status: 'approved' | 'rejected', role: Role = profile.role) => change(
+  const setStatus = (profile: Profile, status: Access, role: Role = profile.role) => change(
     () => answerRequest(profile.id, status === 'approved' ? { status, role } : { status }),
     { ...school!, profiles: school!.profiles.map(p => (p.id === profile.id ? { ...p, status, role } : p)) },
   )
+  /** Deletes the account for good; its pairs go with it. */
+  const remove = (profile: Profile) => change(() => deleteAccount(profile.id), {
+    profiles: school!.profiles.filter(p => p.id !== profile.id),
+    links: school!.links.filter(l => l.teacher_id !== profile.id && l.student_id !== profile.id),
+  })
   const link = (teacherId: string, studentId: string, linked: boolean) => {
     const pair = { teacher_id: teacherId, student_id: studentId }
     return change(() => setTeacherStudent(pair, linked), withLink(school!, pair, linked))
@@ -63,8 +71,11 @@ export function AdminScreen({ onBack, onPending }: { onBack(): void; onPending(c
   }
 
   const pending = school?.profiles.filter(p => p.status === 'pending') ?? []
-  const students = school ? members(school, 'student') : []
-  const teachers = school ? members(school, 'teacher') : []
+  // The lists show paused accounts too; the chips to pair people only the active ones.
+  const students = school ? accounts(school, 'student') : []
+  const teachers = school ? accounts(school, 'teacher') : []
+  const activeStudents = school ? members(school, 'student') : []
+  const activeTeachers = school ? members(school, 'teacher') : []
 
   return (
     <main className="library admin">
@@ -92,9 +103,9 @@ export function AdminScreen({ onBack, onPending }: { onBack(): void; onPending(c
           ))}
       </nav>
       {!school ? (!failed && <p className="score-message">Cargando…</p>)
-        : tab === 'requests' ? <Requests school={school} onAnswer={setStatus} />
-        : tab === 'students' ? <Students school={school} teachers={teachers} students={students} onLink={link} onRemove={p => setStatus(p, 'rejected')} onEdit={edit} />
-        : <Teachers school={school} teachers={teachers} students={students} onLink={link} onRemove={p => setStatus(p, 'rejected')} onEdit={edit} />}
+        : tab === 'requests' ? <Requests school={school} onAnswer={setStatus} onDelete={remove} />
+        : tab === 'students' ? <Students school={school} teachers={activeTeachers} students={students} onLink={link} onStatus={setStatus} onDelete={remove} onEdit={edit} />
+        : <Teachers school={school} teachers={teachers} students={activeStudents} onLink={link} onStatus={setStatus} onDelete={remove} onEdit={edit} />}
     </main>
   )
 }
@@ -109,7 +120,7 @@ function Contact({ profile }: { profile: Profile }) {
 }
 
 /** Requests waiting for an answer, and accounts without access that can get it back. */
-function Requests({ school, onAnswer }: { school: School; onAnswer(profile: Profile, status: 'approved' | 'rejected', role?: Role): void }) {
+function Requests({ school, onAnswer, onDelete }: { school: School; onAnswer(profile: Profile, status: Access, role?: Role): void; onDelete(profile: Profile): void }) {
   // The role each request will be accepted as; starts as the one asked for.
   const [roles, setRoles] = useState<Record<string, Role>>({})
   const [showRejected, setShowRejected] = useState(false)
@@ -139,6 +150,7 @@ function Requests({ school, onAnswer }: { school: School; onAnswer(profile: Prof
           ))}
           <button className="chip approve" onClick={() => onAnswer(profile, 'approved', role)}><Check /> Aceptar</button>
           {profile.status === 'pending' && <button className="chip" onClick={() => onAnswer(profile, 'rejected')}><X /> Rechazar</button>}
+          {profile.status === 'rejected' && <AccessActions profile={profile} onStatus={onAnswer} onDelete={onDelete} />}
         </div>
       </li>
     )
@@ -164,7 +176,8 @@ interface PeopleProps {
   teachers: Profile[]
   students: Profile[]
   onLink(teacherId: string, studentId: string, linked: boolean): void
-  onRemove(profile: Profile): void
+  onStatus(profile: Profile, status: Access): void
+  onDelete(profile: Profile): void
   onEdit(profile: Profile, changes: ProfileChanges): void
 }
 
@@ -177,19 +190,44 @@ function SearchBox({ value, onChange, placeholder }: { value: string; onChange(v
   )
 }
 
-/** «Quitar acceso», asking once more before doing it. */
-function RemoveAccess({ profile, onRemove }: { profile: Profile; onRemove(profile: Profile): void }) {
-  const [sure, setSure] = useState(false)
-  return sure ? (
+/**
+ * Pause an account (it keeps everything and can come back), resume it, or delete it for good.
+ * Pausing asks once more; deleting asks once more and says it cannot be undone.
+ */
+function AccessActions({ profile, onStatus, onDelete }: { profile: Profile; onStatus(profile: Profile, status: Access): void; onDelete(profile: Profile): void }) {
+  const [asking, setAsking] = useState<'pause' | 'delete' | null>(null)
+  const name = fullName(profile) || profile.email
+  if (asking === 'pause') return (
     <span className="admin-remove">
-      <button className="chip danger" onClick={() => onRemove(profile)}>Sí, quitar acceso</button>
-      <button className="chip" onClick={() => setSure(false)}>No</button>
+      <button className="chip danger" onClick={() => { setAsking(null); onStatus(profile, 'paused') }}>Sí, pausar</button>
+      <button className="chip" onClick={() => setAsking(null)}>No</button>
     </span>
-  ) : <button className="chip admin-remove" onClick={() => setSure(true)}><X /> Quitar acceso</button>
+  )
+  if (asking === 'delete') return (
+    <div className="admin-remove admin-delete" role="alert">
+      <p>¿Eliminar a <strong>{name}</strong>? Se borran su cuenta, sus tareas, sus cuadernos y su progreso. No se puede deshacer.</p>
+      <span>
+        <button className="chip danger" onClick={() => { setAsking(null); onDelete(profile) }}><Trash2 /> Sí, eliminar</button>
+        <button className="chip" onClick={() => setAsking(null)}>No</button>
+      </span>
+    </div>
+  )
+  return (
+    <span className="admin-remove">
+      {profile.status === 'paused'
+        ? <button className="chip approve" onClick={() => onStatus(profile, 'approved')}><Play /> Reactivar</button>
+        : profile.status === 'approved' && <button className="chip" onClick={() => setAsking('pause')}><Pause /> Pausar acceso</button>}
+      <button className="chip" onClick={() => setAsking('delete')}><Trash2 /> Eliminar</button>
+    </span>
+  )
+}
+
+function PausedBadge({ profile }: { profile: Profile }) {
+  return profile.status === 'paused' ? <span className="status status-paused">En pausa</span> : null
 }
 
 /** Each student with the teachers they have; a tap on a teacher assigns or unassigns them. */
-function Students({ school, teachers, students, onLink, onRemove, onEdit }: PeopleProps) {
+function Students({ school, teachers, students, onLink, onStatus, onDelete, onEdit }: PeopleProps) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const shown = students.filter(p => matchesPerson(p, query))
@@ -199,9 +237,10 @@ function Students({ school, teachers, students, onLink, onRemove, onEdit }: Peop
       <SearchBox value={query} onChange={setQuery} placeholder="Buscar alumno por nombre, email o teléfono" />
       <ul className="request-list">
         {shown.map(student => (
-          <li key={student.id} className="request-card">
+          <li key={student.id} className={`request-card${student.status === 'paused' ? ' paused' : ''}`}>
             <div className="request-who">
               <GraduationCap className="admin-role-icon" /><strong>{fullName(student) || student.email}</strong>
+              <PausedBadge profile={student} />
               {editing !== student.id && <button className="chip admin-edit" onClick={() => setEditing(student.id)}><Pencil /> Editar</button>}
             </div>
             {editing === student.id ? (
@@ -220,7 +259,7 @@ function Students({ school, teachers, students, onLink, onRemove, onEdit }: Peop
                   </button>
                 )
               })}
-              <RemoveAccess profile={student} onRemove={onRemove} />
+              <AccessActions profile={student} onStatus={onStatus} onDelete={onDelete} />
             </div>
             </>}
           </li>
@@ -231,7 +270,7 @@ function Students({ school, teachers, students, onLink, onRemove, onEdit }: Peop
 }
 
 /** Each teacher with their students; «Elegir alumnos» opens every student to tick. */
-function Teachers({ school, teachers, students, onLink, onRemove, onEdit }: PeopleProps) {
+function Teachers({ school, teachers, students, onLink, onStatus, onDelete, onEdit }: PeopleProps) {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [choosing, setChoosing] = useState<string | null>(null)
@@ -246,9 +285,10 @@ function Teachers({ school, teachers, students, onLink, onRemove, onEdit }: Peop
           const mine = students.filter(s => isLinked(school, teacher.id, s.id))
           const open = choosing === teacher.id
           return (
-            <li key={teacher.id} className="request-card">
+            <li key={teacher.id} className={`request-card${teacher.status === 'paused' ? ' paused' : ''}`}>
               <div className="request-who">
                 <Users className="admin-role-icon" /><strong>{fullName(teacher) || teacher.email}</strong>
+                <PausedBadge profile={teacher} />
                 <span className="status">{mine.length === 1 ? '1 alumno' : `${mine.length} alumnos`}</span>
                 {editing !== teacher.id && <button className="chip admin-edit" onClick={() => setEditing(teacher.id)}><Pencil /> Editar</button>}
               </div>
@@ -278,7 +318,7 @@ function Teachers({ school, teachers, students, onLink, onRemove, onEdit }: Peop
                   {mine.length === 0 && <span className="admin-empty">Ninguno todavía.</span>}
                   {mine.map(student => <span key={student.id} className="admin-name">{fullName(student)}</span>)}
                   <button className="chip" onClick={() => { setChoosing(teacher.id); setStudentQuery('') }}><Users /> Elegir alumnos</button>
-                  <RemoveAccess profile={teacher} onRemove={onRemove} />
+                  <AccessActions profile={teacher} onStatus={onStatus} onDelete={onDelete} />
                 </div>
               )}
             </li>

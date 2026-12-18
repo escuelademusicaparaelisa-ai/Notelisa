@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Profile } from './account'
-import { isLinked, matchesPerson, members, withLink, type School } from './admin'
+import { accounts, isLinked, matchesPerson, members, withLink, type School } from './admin'
 
 const person = (id: string, nombre: string, role: Profile['role'], status: Profile['status'] = 'approved'): Profile =>
   ({ id, nombre, apellidos: 'Gil', email: `${id}@example.com`, telefono: '600 123 456', role, status, created_at: '' })
 
 const school: School = {
-  profiles: [person('s2', 'Óscar', 'student'), person('s1', 'Ana', 'student'), person('s3', 'Pía', 'student', 'pending'), person('t1', 'Marta', 'teacher')],
+  profiles: [person('s2', 'Óscar', 'student'), person('s1', 'Ana', 'student'), person('s3', 'Pía', 'student', 'pending'), person('t1', 'Marta', 'teacher'), person('s4', 'Bea', 'student', 'paused')],
   links: [{ teacher_id: 't1', student_id: 's1' }],
 }
 
@@ -14,6 +14,12 @@ describe('members', () => {
   it('lists accepted accounts of a role in alphabetical order', () => {
     expect(members(school, 'student').map(p => p.id)).toEqual(['s1', 's2'])
     expect(members(school, 'teacher').map(p => p.id)).toEqual(['t1'])
+  })
+})
+
+describe('accounts', () => {
+  it('lists accepted and paused accounts, leaving out requests', () => {
+    expect(accounts(school, 'student').map(p => p.id)).toEqual(['s1', 's4', 's2'])
   })
 })
 

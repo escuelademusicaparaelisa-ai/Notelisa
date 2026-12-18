@@ -97,6 +97,7 @@ export function RegistrationFields({ form, onChange, roleLabel = 'Soy' }: { form
 /** Shown while the administrator has not accepted the account, or has turned it down. */
 export function WaitingScreen({ profile, onCheck }: { profile: Profile | null; onCheck(): void }) {
   const rejected = profile?.status === 'rejected'
+  const paused = profile?.status === 'paused'
   return (
     <main className="account-page">
       <img className="account-logo" src={`${import.meta.env.BASE_URL}brand/logo-notelisa.png`} alt="Notelisa" />
@@ -105,6 +106,7 @@ export function WaitingScreen({ profile, onCheck }: { profile: Profile | null; o
         <p>
           {!profile ? 'Revisa la conexión a internet y vuelve a probar.'
             : rejected ? 'La escuela no ha aceptado esta solicitud. Si crees que es un error, habla con la escuela.'
+            : paused ? 'Tu acceso a Notelisa está en pausa. Cuando la escuela lo vuelva a activar podrás entrar de nuevo.'
             : 'Tu solicitud está enviada. En cuanto la escuela la acepte podrás entrar en Notelisa.'}
         </p>
         <div className="modal-actions">

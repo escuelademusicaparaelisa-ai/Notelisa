@@ -520,7 +520,12 @@ h1, h2, .modal h2 { font-family: var(--font-display); font-weight: 600; letter-s
 .admin-role-icon { color: var(--lila); }
 .admin-empty { color: var(--muted); font-weight: 400; }
 .admin-name { padding: 4px 12px; border-radius: 999px; background: var(--lila-soft); color: var(--lila-dark); }
-.admin-remove { margin-left: auto; display: inline-flex; gap: 8px; }
+.admin-remove { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 8px; }
+.admin-delete { flex-basis: 100%; flex-direction: column; align-items: flex-end; padding: 10px 14px; border-radius: 14px; background: #fde4e1; color: #7a1d15; }
+.admin-delete p { margin: 0; text-align: right; }
+.admin-delete span { display: inline-flex; gap: 8px; }
+.status-paused { background: #ece8f3; color: #5d4a7a; }
+.request-card.paused > :not(.request-actions) { opacity: 0.6; }
 .admin-more { margin: 16px 0 12px; }
 
 /* My account */
