@@ -6,7 +6,7 @@ import { forgetSchoolLibrary } from '../library/school'
 // administrator accepts the request before the app opens for them.
 
 export type Role = 'admin' | 'teacher' | 'student'
-export type Status = 'pending' | 'approved' | 'rejected'
+export type Status = 'pending' | 'approved' | 'rejected' | 'paused'
 
 export interface Profile {
   id: string
@@ -160,7 +160,7 @@ export async function updateProfile(id: string, changes: ProfileChanges): Promis
   if (error) throw error
 }
 
-export async function answerRequest(id: string, answer: { status: 'approved'; role: Role } | { status: 'rejected' }): Promise<void> {
+export async function answerRequest(id: string, answer: { status: 'approved'; role: Role } | { status: 'rejected' | 'paused' }): Promise<void> {
   const { error } = await server().from('profiles').update(answer).eq('id', id)
   if (error) throw error
 }

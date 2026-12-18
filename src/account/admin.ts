@@ -52,6 +52,17 @@ export function withLink(school: School, link: TeacherStudent, linked: boolean):
   return { ...school, links: linked ? [...others, link] : others }
 }
 
+/** Accounts of one role that the admin manages: accepted ones and paused ones, in alphabetical order. */
+export function accounts(school: School, role: 'teacher' | 'student'): Profile[] {
+  return school.profiles.filter(p => p.role === role && (p.status === 'approved' || p.status === 'paused')).sort(byName)
+}
+
+/** Deletes an account for good, with everything that hangs from it (pairs, assignments, notebooks, progress). */
+export async function deleteAccount(id: string): Promise<void> {
+  const { error } = await server().rpc('delete_account', { target: id })
+  if (error) throw error
+}
+
 /** Matches a person by name, surnames, email or phone, ignoring accents and capitals. */
 export function matchesPerson(profile: Profile, query: string): boolean {
   const plain = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()

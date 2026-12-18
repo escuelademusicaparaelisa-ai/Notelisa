@@ -11,7 +11,8 @@ funciona como siempre, sin cuentas.
    escuela ya revisa cada solicitud, así nadie tiene que esperar a un correo.
 3. **SQL Editor**: pega el contenido de `01-cuentas.sql` y pulsa *Run*. Después haz lo
    mismo con `02-alumnos-de-cada-profesor.sql`, `03-tareas.sql`,
-   `04-cuadernos.sql`, `05-progreso.sql` y `06-biblioteca-escuela.sql`.
+   `04-cuadernos.sql`, `05-progreso.sql`, `06-biblioteca-escuela.sql` y
+   `07-pausar-y-eliminar.sql`.
 4. Copia *Project URL* y la clave *anon public* (*Project Settings → API*) en el
    archivo `.env.production` de la raíz del repositorio:
 
@@ -33,7 +34,10 @@ Desde entonces, el botón **Administración** de la biblioteca abre el panel del
 **Solicitudes** están las peticiones de acceso para aceptarlas (como alumno o profesor) o rechazarlas, y **Crear cuenta** para dar
 de alta directamente a un alumno o profesor (entra al momento si *Confirm email* está
 desactivado). En **Alumnos** y **Profesores** se asigna a cada alumno su profesor (o
-varios) y se puede quitar el acceso a una cuenta.
+varios). **Pausar acceso** deja la cuenta en pausa: no puede entrar, pero conserva sus
+profesores, tareas y progreso, y **Reactivar** se lo devuelve tal cual. **Eliminar** borra
+la cuenta del todo, con sus tareas, cuadernos y progreso (pide confirmación y no se puede
+deshacer; necesita `07-pausar-y-eliminar.sql`).
 
 Para probar en local, pon las mismas dos líneas en `.env.local`.
 
