@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  CHROMATIC_STARTS, chosenNotes, cornetNotes, cornetReadingNotes, cornetStaffPosition, defaultChosenNotes, defaultCornetChosen, INTERVALS, MAJOR_KEYS,
+  CHROMATIC_STARTS, chosenNotes, cornetChosenFor, cornetNotes, cornetReadingNotes, cornetStaffPosition, defaultChosenNotes, defaultCornetChosen, INTERVALS, MAJOR_KEYS,
   MINOR_KEYS, MINOR_SCALE_NAMES, pickerNotes, RANGE_NOTES, selectableNotes,
   type CornetPosition, type ExerciseOptions, type MinorScale, type NoteScope,
 } from '../../core/exercises/generator'
@@ -105,7 +105,9 @@ function rangeNotes(options: ExerciseOptions): number {
 
 /** Lets the teacher or student choose what to practise and creates a new exercise each time. */
 export function ExercisesScreen({ options: initial, onCreate, onBack }: Props) {
-  const [options, setOptions] = useState(initial)
+  // Saved options may keep notes chosen in the other cornet position: start from this position's notes.
+  const [options, setOptions] = useState(() => initial.instrument === 'cornet'
+    ? { ...initial, cornetChosen: cornetChosenFor(initial, initial.cornetPosition ?? 'do') } : initial)
   const set = <K extends keyof ExerciseOptions>(key: K) => (value: ExerciseOptions[K]) => setOptions(o => ({ ...o, [key]: value }))
   // Scales and arpeggios share their options.
   const scale = options.kind !== 'reading'
@@ -123,6 +125,9 @@ export function ExercisesScreen({ options: initial, onCreate, onBack }: Props) {
   const chooseCornetKind = (value: string) => setOptions(o => value === 'reading'
     ? { ...o, kind: 'reading' }
     : { ...o, kind: 'scale', cornetPosition: value.replace('scale-', '') as CornetPosition })
+  // A new position keeps the chosen notes that it has, or starts again from its three lowest notes.
+  const chooseCornetPosition = (cornetPosition: CornetPosition) =>
+    setOptions(o => ({ ...o, cornetPosition, cornetChosen: cornetChosenFor(o, cornetPosition) }))
   // "Elegir notas" starts from the tonic and the two notes above it.
   const chooseRange = (range: ExerciseOptions['range']) =>
     setOptions(o => o.instrument === 'cornet'
@@ -166,7 +171,7 @@ export function ExercisesScreen({ options: initial, onCreate, onBack }: Props) {
           { value: 'cornet', label: 'Corneta Do/Re♭', icon: <Cornet /> },
         ]} />
         {cornet && !scale && (
-          <Choices<CornetPosition> label="Escala" value={position} onChange={set('cornetPosition')}
+          <Choices<CornetPosition> label="Escala" value={position} onChange={chooseCornetPosition}
             hint="El ejercicio solo usa las notas de esa posición."
             choices={[
               { value: 'do', label: 'En Do' },

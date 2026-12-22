@@ -78,14 +78,15 @@ export function NotePicker({ notes, chosen, onToggle }: Props) {
 
   return (
     <div className="note-picker">
-      <div className="note-picker-nav">
-        <button type="button" className="chip" onClick={() => shift(-7)} disabled={first === 0}>
+      {/* When every note fits on screen there is nowhere to move: no arrows, only the range. */}
+      <div className={`note-picker-nav ${maxStart === 0 ? 'fits' : ''}`}>
+        {maxStart > 0 && <button type="button" className="chip" onClick={() => shift(-7)} disabled={first === 0}>
           <ChevronLeft /> <span className="wide-only">Más grave</span><span className="narrow-only">Grave</span>
-        </button>
+        </button>}
         <span className="note-picker-range">{midiToSolfege(visible[0])} – {midiToSolfege(visible[visible.length - 1])}</span>
-        <button type="button" className="chip" onClick={() => shift(7)} disabled={first === maxStart}>
+        {maxStart > 0 && <button type="button" className="chip" onClick={() => shift(7)} disabled={first === maxStart}>
           <span className="wide-only">Más agudo</span><span className="narrow-only">Agudo</span> <ChevronRight />
-        </button>
+        </button>}
       </div>
       <div className="pick-keyboard">
         {visible.map((midi, i) => keyButton(midi, i * width, false))}

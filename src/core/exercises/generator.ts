@@ -855,6 +855,17 @@ export function defaultCornetChosen(options: ExerciseOptions): number[] {
   return cornetNotes(options.cornetPosition).slice(0, 3).map(n => n.midi)
 }
 
+/**
+ * The chosen cornet notes kept when the position changes: those that belong to the new position,
+ * or its three lowest notes when none of them does (Do-position notes mean nothing in Re♭).
+ */
+export function cornetChosenFor(options: ExerciseOptions, position: CornetPosition): number[] | undefined {
+  if (!options.cornetChosen?.length) return options.cornetChosen
+  const midis = cornetNotes(position).map(n => n.midi)
+  const kept = options.cornetChosen.filter(m => midis.includes(m))
+  return kept.length ? kept : defaultCornetChosen({ ...options, cornetPosition: position })
+}
+
 /** Staff position (7 × octave + letter) of a cornet note, to measure intervals as written. */
 export function cornetStaffPosition(note: CornetNote): number {
   return 7 * note.pitch.octave + LETTER_NAMES.indexOf(note.pitch.step)

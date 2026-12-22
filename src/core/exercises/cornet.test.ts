@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accompanimentNotes, stylesForTime } from './accompaniment'
-import { CORNET_COLORS, CORNET_NOTES, cornetNotes, exerciseToMusicXml, generateExercise, measureLength, type ExerciseOptions } from './generator'
+import { CORNET_COLORS, CORNET_NOTES, cornetChosenFor, cornetNotes, exerciseToMusicXml, generateExercise, measureLength, type ExerciseOptions } from './generator'
 
 const BASE: ExerciseOptions = {
   kind: 'reading', instrument: 'cornet', clef: 'treble', key: 'C', time: '4/4', rhythm: 3, rests: false, range: 1, notes: [], maxInterval: 5, measures: 8, minor: 'harmonic',
@@ -84,5 +84,15 @@ describe('processional march', () => {
       const downbeat = notes.filter(n => Math.abs(n.time - m) < 1e-9)
       expect(Math.min(...downbeat.map(n => n.midi))).toBeLessThan(48)
     }
+  })
+})
+
+describe('chosen cornet notes when the position changes', () => {
+  it('start again from the three lowest Re♭ notes when none of the Do ones fits', () => {
+    expect(cornetChosenFor({ ...BASE, range: 5, cornetChosen: [67, 72, 76] }, 'reb')).toEqual([68, 73, 77])
+  })
+  it('keep the chosen notes that the new position has', () => {
+    expect(cornetChosenFor({ ...BASE, range: 5, cornetChosen: [67, 72, 76] }, 'both')).toEqual([67, 72, 76])
+    expect(cornetChosenFor({ ...BASE, range: 5, cornetChosen: [68, 72, 73] }, 'reb')).toEqual([68, 73])
   })
 })
