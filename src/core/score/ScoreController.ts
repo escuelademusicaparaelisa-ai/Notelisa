@@ -1,6 +1,13 @@
 import { OpenSheetMusicDisplay, PointF2D, type BoundingBox, type GraphicalNote } from 'opensheetmusicdisplay'
 import { extractTimeline } from './osmdTimeline'
 import type { Timeline } from './timeline'
+import { spelledSolfege } from '../music/pitch'
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+/** Room added under each staff for the note names, in OSMD units (a staff is 4 units tall). */
+const NAME_ROOM = 3
+/** Width added to each note for its name (see VoiceSpacingAddendVexflow). */
+const NAME_WIDTH = 1.5
 
 /** Owns the OSMD instance: renders a score and moves its cursor to a given step. */
 /** Name of the lyric line that holds chord names. */
@@ -15,6 +22,9 @@ export class ScoreController {
   private stepNotes: GraphicalNote[][] = []
   timeline: Timeline | null = null
   private disposed = false
+  /** Note names written under each note (see setNoteNames). */
+  private noteNames = false
+  private nameLayer: SVGGElement | null = null
 
   constructor(container: HTMLElement) {
     this.osmd = new OpenSheetMusicDisplay(container, {
@@ -40,11 +50,12 @@ export class ScoreController {
     // second copy of the score in the container.
     if (this.disposed) throw new Error('Score view closed while loading')
     // Chord names of generated exercises (written as lyrics) sit further from the staff than sung lyrics.
-    if (source.includes(`name="${CHORD_LYRICS}"`)) this.osmd.EngravingRules.LyricsYOffsetToStaffHeight = 2
+    if (source.includes(`name="${CHORD_LYRICS}"`)) this.osmd.EngravingRules.LyricsYOffsetToStaffHeight += 2
     this.osmd.render()
     this.osmd.cursor.show()
     this.timeline = extractTimeline(this.osmd)
     this.collectNotes()
+    this.drawNoteNames()
     this.position = 0
     return this.timeline
   }
@@ -145,20 +156,107 @@ export class ScoreController {
 
   setZoom(zoom: number): void {
     this.osmd.Zoom = zoom
+    this.rerender()
+  }
+
+  /** Draws the score again (new zoom or spacing), keeping the cursor where it was. */
+  private rerender(): void {
     this.osmd.render()
     this.colored = []
     // render() rebuilds the cursor and the drawn notes, so restore its position.
     const step = this.position
     this.osmd.cursor.show()
     this.collectNotes()
+    this.drawNoteNames()
     this.position = 0
     this.goTo(step)
+  }
+
+  /** Shows or hides the name of each note (Do, Re♭…) written under it. */
+  setNoteNames(on: boolean): void {
+    if (on === this.noteNames) return
+    this.noteNames = on
+    // The names need room between the staves (piano) and between the lines of the score.
+    const rules = this.osmd.EngravingRules
+    const extra = on ? NAME_ROOM : -NAME_ROOM
+    rules.BetweenStaffDistance += extra
+    rules.MinSkyBottomDistBetweenStaves += extra
+    rules.StaffDistance += extra
+    rules.MinSkyBottomDistBetweenSystems += extra
+    // Lyrics go under the names.
+    rules.LyricsYOffsetToStaffHeight += extra
+    // Short notes get a little more width, so neighbouring names don't touch.
+    rules.VoiceSpacingAddendVexflow += on ? NAME_WIDTH : -NAME_WIDTH
+    if (this.osmd.GraphicSheet) this.rerender()
+  }
+
+  private drawNoteNames(): void {
+    this.nameLayer?.remove()
+    this.nameLayer = null
+    if (!this.noteNames || !this.osmd.GraphicSheet) return
+    const backend = this.osmd.Drawer?.Backends?.[0] as { getSvgElement?: () => SVGElement } | undefined
+    const svg = backend?.getSvgElement?.()
+    if (!svg) return
+    // OSMD measures in units of 10 SVG units (a staff is 4 units tall); the zoom is applied by the SVG viewBox.
+    const scale = 10
+    const layer = document.createElementNS(SVG_NS, 'g')
+    layer.setAttribute('class', 'note-names')
+    const fontSize = 1.5 * scale
+    // Names of one staff line sit on the same line, below its lowest note (lyrics go further down).
+    const lines = new Map<unknown, number>()
+    const columns: { line: unknown; x: number; names: { name: string; halfTone: number }[] }[] = []
+    for (const notes of this.stepNotes) {
+      // One column of names per staff and step; a chord lists its notes from top to bottom.
+      const stepColumns = new Map<unknown, (typeof columns)[number]>()
+      for (const gNote of notes) {
+        const note = gNote.sourceNote
+        if (note.isRest() || !note.Pitch) continue
+        // A tied note continues the one before it: it is not read again.
+        if (note.NoteTie && note.NoteTie.StartNote !== note) continue
+        const measure = gNote.parentVoiceEntry?.parentStaffEntry?.parentMeasure
+        if (!measure) continue
+        const line = measure.ParentStaffLine ?? measure
+        const box = gNote.PositionAndShape
+        const staffBottom = measure.PositionAndShape.AbsolutePosition.y + this.osmd.EngravingRules.StaffHeight
+        const noteBottom = Math.max(box.AbsolutePosition.y + box.BorderBottom, drawnBottom(gNote) / scale)
+        lines.set(line, Math.max(lines.get(line) ?? 0, staffBottom, noteBottom))
+        let column = stepColumns.get(measure)
+        if (!column) {
+          column = { line, x: box.AbsolutePosition.x + (box.BorderLeft + box.BorderRight) / 2, names: [] }
+          stepColumns.set(measure, column)
+          columns.push(column)
+        }
+        column.names.push({ name: spelledSolfege(note.Pitch.FundamentalNote, note.Pitch.AccidentalHalfTones), halfTone: note.halfTone })
+      }
+    }
+    for (const { line, x, names } of columns) {
+      const top = (lines.get(line) ?? 0) + 2
+      names.sort((a, b) => b.halfTone - a.halfTone).forEach(({ name }, i) => {
+        const text = document.createElementNS(SVG_NS, 'text')
+        text.setAttribute('x', String(x * scale))
+        text.setAttribute('y', String((top + i * 1.7) * scale))
+        text.setAttribute('font-size', String(fontSize))
+        text.setAttribute('text-anchor', 'middle')
+        text.textContent = name
+        layer.appendChild(text)
+      })
+    }
+    svg.appendChild(layer)
   }
 
   dispose(): void {
     this.disposed = true
     this.osmd.clear()
   }
+}
+
+/** Lowest point of a drawn note with its stem and flag, in SVG units (0 if not drawn). */
+function drawnBottom(gNote: GraphicalNote): number {
+  const heads = (gNote as unknown as { getNoteheadSVGs?: () => HTMLElement[] }).getNoteheadSVGs?.() ?? []
+  const group = heads[0]?.closest('.vf-stavenote') as SVGGraphicsElement | null
+  if (!group) return 0
+  const box = group.getBBox()
+  return box.y + box.height
 }
 
 function edge(box: BoundingBox, side: 'top' | 'bottom'): number {

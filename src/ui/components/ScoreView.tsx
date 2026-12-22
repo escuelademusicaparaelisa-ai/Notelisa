@@ -15,12 +15,20 @@ interface Props {
   onLoaded(timeline: Timeline): void
   /** Called with the measure index (0-based) when a measure is clicked or tapped. */
   onMeasureClick?(measure: number): void
+  /** Writes the name of each note under it. */
+  noteNames?: boolean
 }
 
-export const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({ source, onLoaded, onMeasureClick }, ref) {
+export const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({ source, onLoaded, onMeasureClick, noteNames = false }, ref) {
   const containerRef = useRef<HTMLDivElement>(null)
   const controllerRef = useRef<ScoreController | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const noteNamesRef = useRef(noteNames)
+  noteNamesRef.current = noteNames
+
+  useEffect(() => {
+    controllerRef.current?.setNoteNames(noteNames)
+  }, [noteNames])
 
   useImperativeHandle(ref, () => ({
     goTo: step => controllerRef.current?.goTo(step),
@@ -36,6 +44,7 @@ export const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
     let cancelled = false
     const controller = new ScoreController(container)
     controllerRef.current = controller
+    controller.setNoteNames(noteNamesRef.current)
     setStatus('loading')
     controller.load(source)
       .then(timeline => {
