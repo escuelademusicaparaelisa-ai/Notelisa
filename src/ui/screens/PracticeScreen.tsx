@@ -20,7 +20,7 @@ import { MidiPanel } from '../components/MidiPanel'
 import { OnScreenKeyboard } from '../components/OnScreenKeyboard'
 import { ScoreView, type ScoreViewHandle } from '../components/ScoreView'
 import { SummaryCard } from '../components/SummaryCard'
-import { ArrowLeft, ChevronLeft, ChevronRight, Footprints, KeyboardMusic, Metronome, StaffIcon, Music, PartyPopper, Piano, Play, RefreshCw, RotateCcw, Settings, SkipBack, Square, Volume2 } from '../icons'
+import { ArrowLeft, ChevronLeft, ChevronRight, Footprints, KeyboardMusic, Metronome, StaffIcon, Music, PartyPopper, Piano, Play, RefreshCw, RotateCcw, Settings, Eye, SkipBack, Square, Volume2 } from '../icons'
 
 export interface PracticeProps {
   piece: Piece
@@ -66,6 +66,9 @@ const IGNORE_BEFORE_START_SECONDS = 0.4
 
 const player = new ScorePlayer()
 
+/** Remembers whether note names are shown (the class whiteboard keeps it on between exercises). */
+const NOTE_NAMES_KEY = 'notelisa.noteNames'
+
 function audioContext(): AudioContext {
   return Tone.getContext().rawContext as AudioContext
 }
@@ -100,6 +103,7 @@ export function PracticeScreen({ piece, onBack, backLabel = 'Biblioteca', onAnot
   const [audioLoading, setAudioLoading] = useState(false)
   const [tempo, setTempo] = useState(100)
   const [zoom, setZoom] = useState(1)
+  const [noteNames, setNoteNames] = useState(() => localStorage.getItem(NOTE_NAMES_KEY) === '1')
   // null = all staves (both hands).
   const [staff, setStaff] = useState<number | null>(null)
   const [fromMeasure, setFromMeasure] = useState(1)
@@ -501,6 +505,12 @@ export function PracticeScreen({ piece, onBack, backLabel = 'Biblioteca', onAnot
     else startPractice()
   }
 
+  const toggleNoteNames = () => {
+    const next = !noteNames
+    setNoteNames(next)
+    localStorage.setItem(NOTE_NAMES_KEY, next ? '1' : '0')
+  }
+
   const changeZoom = (delta: number) => {
     const next = Math.round(Math.max(0.6, Math.min(2, zoom + delta)) * 10) / 10
     setZoom(next)
@@ -534,12 +544,16 @@ export function PracticeScreen({ piece, onBack, backLabel = 'Biblioteca', onAnot
           </button>
         </div>
         <div className="zoom">
+          <button className={`round-button note-names-toggle ${noteNames ? 'active' : ''}`} onClick={toggleNoteNames} aria-pressed={noteNames}
+            aria-label={noteNames ? 'Ocultar nombres de las notas' : 'Mostrar nombres de las notas'} title={noteNames ? 'Ocultar notas' : 'Mostrar notas'}>
+            <Eye />
+          </button>
           <button className="round-button" onClick={() => changeZoom(-0.2)} aria-label="Partitura más pequeña">−</button>
           <button className="round-button" onClick={() => changeZoom(0.2)} aria-label="Partitura más grande">+</button>
         </div>
       </header>
 
-      <ScoreView ref={scoreRef} source={pieceSource(piece)} onLoaded={onLoaded} onMeasureClick={jumpToMeasure} />
+      <ScoreView ref={scoreRef} source={pieceSource(piece)} onLoaded={onLoaded} onMeasureClick={jumpToMeasure} noteNames={noteNames} />
 
       {showSettings && (
         <section className="settings-panel" aria-label="Ajustes">

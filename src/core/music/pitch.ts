@@ -30,3 +30,17 @@ export function midiToFrequency(midi: number, a4Hz = DEFAULT_A4_HZ): number {
 export function frequencyToMidi(frequency: number, a4Hz = DEFAULT_A4_HZ): number {
   return 69 + 12 * Math.log2(frequency / a4Hz)
 }
+
+const NATURALS: Record<number, string> = { 0: 'Do', 2: 'Re', 4: 'Mi', 5: 'Fa', 7: 'Sol', 9: 'La', 11: 'Si' }
+const ACCIDENTALS: Record<number, string> = { [-2]: '𝄫', [-1]: '♭', 0: '', 1: '♯', 2: '𝄪' }
+
+/**
+ * Solfège name of a note as it is written: its step (semitones above C: 0 = Do,
+ * 2 = Re… 11 = Si) and its alteration in semitones, e.g. (2, -1) -> "Re♭".
+ * Unlike midiToSolfege, keeps the spelling of the score (Re♭, not Do♯).
+ */
+export function spelledSolfege(step: number, alter: number): string {
+  const name = NATURALS[step]
+  if (!name) return midiToSolfege(step, false)
+  return name + (ACCIDENTALS[Math.round(alter)] ?? '')
+}
