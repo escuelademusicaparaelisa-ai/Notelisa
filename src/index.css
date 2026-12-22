@@ -361,6 +361,7 @@ h1, h2, .modal h2 { font-family: var(--font-display); font-weight: 600; letter-s
 .note-picker-nav .chip { font-size: 1rem; padding: 8px 14px; }
 .note-picker-nav .chip:disabled { opacity: 0.4; cursor: not-allowed; }
 .note-picker-nav .narrow-only { display: none; }
+.note-picker-nav.fits { justify-content: center; }
 .note-picker-range { font-weight: 800; color: var(--muted); text-align: center; }
 .pick-keyboard { position: relative; height: 150px; background: var(--lila-deep); border-radius: 12px; padding: 0; overflow: hidden;
   border: 6px solid var(--lila-deep); border-top-width: 8px; }
